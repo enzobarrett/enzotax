@@ -2,6 +2,9 @@ import React, { memo, useMemo } from 'react';
 import { Box, Paper } from '@mui/material';
 import { Page } from 'react-pdf';
 
+const formatWholeDollar = (num) =>
+    Math.round(num).toLocaleString('en-US');
+
 export const WorksheetPage = memo(function WorksheetPage({
                                                              page,
                                                              rawInputs,
@@ -18,6 +21,16 @@ export const WorksheetPage = memo(function WorksheetPage({
         const bottomY = Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1));
         const left = Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1));
         onMeasureClick({ pageNumber: page.pageNumber, bottomY, left });
+    };
+
+    // Round and add commas when leaving an input box (e.g., "450000.60" -> "450,001")
+    const handleBlur = (id, rawValue) => {
+        const cleaned = (rawValue || '').replace(/,/g, '').trim();
+        if (!cleaned) return;
+        const parsed = parseFloat(cleaned);
+        if (Number.isFinite(parsed)) {
+            onInputChange(id, formatWholeDollar(parsed));
+        }
     };
 
     const pageCapturedLines = useMemo(
@@ -45,8 +58,11 @@ export const WorksheetPage = memo(function WorksheetPage({
                 renderAnnotationLayer={false}
             />
 
-            {/* Overlay Container */}
+            {/* Overlay Container wrapped in a form to suppress browser address autofill */}
             <Box
+                component="form"
+                autoComplete="off"
+                onSubmit={(e) => e.preventDefault()}
                 onClick={handleOverlayClick}
                 sx={{
                     position: 'absolute',
@@ -87,7 +103,7 @@ export const WorksheetPage = memo(function WorksheetPage({
                 {page.fields.map((field) => {
                     const isCalc = field.type === 'calculated';
                     const displayValue = isCalc
-                        ? (values[field.id] ?? 0).toFixed(2)
+                        ? formatWholeDollar(values[field.id] ?? 0)
                         : (rawInputs[field.id] ?? '');
 
                     return (
@@ -95,11 +111,17 @@ export const WorksheetPage = memo(function WorksheetPage({
                             key={field.id}
                             component="input"
                             type="text"
+                            name={`ws_${page.pageNumber}_${field.id}`}
+                            autoComplete="one-time-code"
+                            autoCorrect="off"
+                            spellCheck={false}
                             inputMode="decimal"
                             readOnly={isCalc}
+                            tabIndex={isCalc ? -1 : 0}
                             aria-label={`Line ${field.id}`}
                             value={displayValue}
                             onChange={(e) => onInputChange(field.id, e.target.value)}
+                            onBlur={() => !isCalc && handleBlur(field.id, rawInputs[field.id])}
                             sx={{
                                 position: 'absolute',
                                 top: `${field.top}%`,
@@ -107,7 +129,9 @@ export const WorksheetPage = memo(function WorksheetPage({
                                 width: `${field.width}%`,
                                 height: `${field.height}%`,
                                 boxSizing: 'border-box',
-                                pointerEvents: testMode ? 'none' : 'auto',
+                                pointerEvents: testMode || isCalc ? 'none' : 'auto',
+                                userSelect: isCalc ? 'none' : 'auto',
+                                cursor: isCalc ? 'default' : 'text',
                                 textAlign: 'right',
                                 fontFamily: 'monospace',
                                 fontSize: scaledFontSize,
@@ -116,7 +140,7 @@ export const WorksheetPage = memo(function WorksheetPage({
                                 borderRadius: '3px',
                                 border: '1px solid',
                                 borderColor: isCalc ? 'primary.main' : 'rgba(0, 0, 0, 0.28)',
-                                bgcolor: isCalc ? 'rgba(25, 118, 210, 0.1)' : 'rgba(255, 253, 231, 0.85)',
+                                bgcolor: isCalc ? 'rgba(25, 118, 210, 0.1)' : '#ffffff',
                                 fontWeight: isCalc ? 700 : 400,
                                 color: isCalc ? 'primary.dark' : 'text.primary',
                                 '&:hover': {

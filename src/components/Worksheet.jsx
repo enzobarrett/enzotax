@@ -53,9 +53,9 @@ export function Worksheet({ config }) {
             for (const field of page.fields) {
                 if (field.type === 'input') {
                     const parsed = parseFloat((rawInputs[field.id] || '').replace(/,/g, ''));
-                    scope[field.id] = Number.isFinite(parsed) ? parsed : 0;
+                    scope[field.id] = Number.isFinite(parsed) ? Math.round(parsed) : 0;
                 } else if (field.type === 'calculated' && field.compute) {
-                    scope[field.id] = field.compute(scope);
+                    scope[field.id] = Math.round(field.compute(scope));
                 }
             }
         }
